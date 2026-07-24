@@ -1,0 +1,32 @@
+{
+  "data": {
+    "video_root": "external/videos",
+    "class_label_root": "external/class_labels",
+    "action_label_root": "external/action_labels",
+    "offline_index_root": "external/sketches"
+  },
+  "models": {
+    "yolo_model": "yolov8n.pt",
+    "openclip_model": "ViT-B-32",
+    "openclip_pretrained": "laion2b_s34b_b79k"
+  },
+  "runtime": {
+    "output_root": "outputs",
+    "device": "cpu",
+    "seed": 0,
+    "chunk_seconds": 4.0,
+    "max_frames": 0
+  },
+  "vlm": {
+    "model": "gpt-5-mini",
+    "api_key_env": "OPENAI_API_KEY",
+    "base_url_env": "OPENAI_BASE_URL",
+    "hard_budget": 200
+  },
+  "experiments": {
+    "rq1": {"queries": ["find trucks", "how many cars"]},
+    "rq2": {"queries": ["find trucks turning left"]},
+    "rq3": {"queries": ["find red trucks turning left"]},
+    "rq4": {"queries": ["find red trucks turning left"]}
+  }
+}

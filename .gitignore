@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+.venv/
+build/
+dist/
+
+# Reviewer-local resources and generated outputs.
+configs/paths.local.json
+.env
+external/
+data/
+checkpoints/
+weights/
+outputs/
+results/
+logs/
+*.pt
+*.pth
+*.ckpt
