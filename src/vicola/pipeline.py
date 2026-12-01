@@ -92,41 +92,50 @@ class ViCOLA:
         budget: Optional[int] = None,
         run_vlm: bool = False,
     ) -> QueryResponse:
-        if self.encoder is None:
-            raise RuntimeError("query requires a text encoder")
         spec = QueryParser(self.encoder).parse(query_text, budget=budget)
         engine = CandidateEngine(
             self.store,
             temporal_windows=self.temporal_windows,
             color_filter=self.color_filter,
         )
-        candidates = engine.retrieve(spec, limit=max(100, int(top_k) * 10))
-        results = [
-            QueryResult(sketch=sketch, candidate_score=score)
-            for score, sketch in candidates[: max(0, int(top_k))]
-        ]
+        candidates = engine.retrieve(spec, limit=None)
+        limit = max(0, int(top_k))
+        route = "vlm" if spec.actions else "offline"
         calls = 0
-        if run_vlm:
-            if self.verifier is None:
-                raise RuntimeError("run_vlm requires a verifier")
+        errors = 0
+        first_error = None
+        if run_vlm and route == "vlm":
             selected = BudgetScheduler(adaptive=self.adaptive_scheduler).select(
-                candidates,
-                spec.verification_budget,
+                candidates, spec.verification_budget if limit else 0
             )
-            selected_keys = {(item.video_id, item.chunk_id) for _score, item in selected}
-            for result in results:
-                if (result.sketch.video_id, result.sketch.chunk_id) not in selected_keys:
-                    continue
+            if selected and self.verifier is None:
+                raise RuntimeError("run_vlm requires a verifier")
+            results = []
+            for score, sketch in selected:
                 calls += 1
                 try:
-                    verification = self.verifier.verify(spec, result.sketch)
-                    result.accepted = bool(verification.accepted)
-                    result.confidence = float(verification.confidence)
-                    result.verification_status = "accepted" if verification.accepted else "rejected"
+                    verification = self.verifier.verify(spec, sketch)
+                    if verification.accepted:
+                        results.append(QueryResult(
+                            sketch=sketch,
+                            candidate_score=score,
+                            verification_status="accepted",
+                            accepted=True,
+                            confidence=float(verification.confidence),
+                        ))
                 except Exception as exc:
-                    result.verification_status = "error"
-                    result.error = str(exc)
-        route = "vlm" if spec.query_kind in {"action", "action_color"} else "offline"
+                    errors += 1
+                    if first_error is None:
+                        first_error = str(exc)
+            results.sort(key=lambda item: (
+                -item.confidence, -item.candidate_score, item.sketch.video_id, item.sketch.chunk_id
+            ))
+            results = results[:limit]
+        else:
+            results = [
+                QueryResult(sketch=sketch, candidate_score=score)
+                for score, sketch in candidates[:limit]
+            ]
         return QueryResponse(
             query=query_text,
             route=route,
@@ -135,8 +144,12 @@ class ViCOLA:
                 "sketch_count": len(self.store.all()),
                 "candidate_count": len(candidates),
                 "vlm_calls": calls,
+                "verification_errors": errors,
+                "returned_count": len(results),
                 "budget": spec.verification_budget,
+                **({"first_error": first_error} if errors else {}),
             },
+            candidate_keys=[(sketch.video_id, sketch.chunk_id) for _, sketch in candidates],
         )
 
     def run(

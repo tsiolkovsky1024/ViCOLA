@@ -9,6 +9,8 @@ from .models import QuerySpec
 
 OBJECTS = ("person", "pedestrian", "car", "truck", "bus", "bicycle", "motorcycle")
 COLORS = ("red", "blue", "white", "black", "yellow", "green", "silver")
+# Words surrounding stored class and color tags in simple index queries.
+INDEX_WORDS = set("a all an and are average count find how many number of show the total".split())
 ACTION_PATTERNS: Dict[str, tuple] = {
     "turn_left": ("turning left", "turn left", "left turn"),
     "turn_right": ("turning right", "turn right", "right turn"),
@@ -23,10 +25,18 @@ class QueryParser:
 
     def parse(self, text: str, *, budget: Optional[int] = None) -> QuerySpec:
         lower = str(text).lower()
+        words = set(re.findall(r"[a-z0-9]+", lower))
         objects = set()
+        recognized = INDEX_WORDS.union(COLORS)
         for value in OBJECTS:
-            if re.search(r"\b{}\b".format(re.escape(value)), lower):
+            aliases = {value, value + "s"}
+            if value == "bus":
+                aliases = {"bus", "buses"}
+            elif value == "person":
+                aliases.add("people")
+            if words.intersection(aliases):
                 objects.add("person" if value in {"person", "pedestrian"} else value)
+                recognized.update(aliases)
         colors = {value for value in COLORS if re.search(r"\b{}\b".format(value), lower)}
         actions = {
             name
@@ -43,9 +53,14 @@ class QueryParser:
             kind = "aggregation"
         else:
             kind = "selection"
+        embedding = None
+        if actions or not (objects or colors) or not words.issubset(recognized):
+            if self.encoder is None:
+                raise RuntimeError("This query requires a text encoder")
+            embedding = self.encoder.encode_text(text)
         return QuerySpec(
             raw_text=text,
-            embedding=self.encoder.encode_text(text),
+            embedding=embedding,
             objects=objects,
             actions=actions,
             colors=colors,

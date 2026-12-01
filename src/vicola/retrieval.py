@@ -1,7 +1,7 @@
 """Candidate filtering, temporal continuity scoring, and budget scheduling."""
 from __future__ import annotations
 
-from typing import List, Protocol, Sequence, Tuple
+from typing import List, Optional, Protocol, Sequence, Tuple
 
 import numpy as np
 
@@ -16,6 +16,8 @@ class Scorer(Protocol):
 
 class ReferenceScorer:
     def score(self, spec: QuerySpec, sketch: ChunkSketch) -> float:
+        if spec.embedding is None:
+            return 1.0  # All sketches satisfying the stored predicates are matches.
         if spec.embedding.shape != sketch.embedding.shape:
             raise ValueError("query and sketch embeddings must have the same dimensions")
         left = float(np.linalg.norm(spec.embedding))
@@ -39,7 +41,7 @@ class CandidateEngine:
         self.temporal_windows = bool(temporal_windows)
         self.color_filter = bool(color_filter)
 
-    def retrieve(self, spec: QuerySpec, *, limit: int = 1000) -> List[Tuple[float, ChunkSketch]]:
+    def retrieve(self, spec: QuerySpec, *, limit: Optional[int] = 1000) -> List[Tuple[float, ChunkSketch]]:
         candidates = []
         sketches = self.store.all()
         keys = {(item.video_id, item.chunk_id) for item in sketches}
@@ -59,7 +61,7 @@ class CandidateEngine:
                 score += 0.01 * neighbors
             candidates.append((float(score), sketch))
         candidates.sort(key=lambda item: (-item[0], item[1].video_id, item[1].chunk_id))
-        return candidates[: max(0, int(limit))]
+        return candidates if limit is None else candidates[: max(0, int(limit))]
 
 
 class BudgetScheduler:

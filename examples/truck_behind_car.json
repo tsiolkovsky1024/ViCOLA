@@ -1,0 +1,21 @@
+{
+  "video_id": "synthetic-road",
+  "windows": [
+    {
+      "interval": [0, 4],
+      "car": {"track_id": 1, "lane": "A", "positions": [10, 18]},
+      "truck": {"track_id": 2, "lane": "B", "positions": [4, 12]}
+    },
+    {
+      "interval": [4, 8],
+      "car": {"track_id": 3, "lane": "A", "positions": [20, 28]},
+      "truck": {"track_id": 4, "lane": "A", "positions": [12, 20]}
+    },
+    {
+      "interval": [8, 12],
+      "car": {"track_id": 5, "lane": "B", "positions": [16, 20]},
+      "truck": {"track_id": 6, "lane": "B", "positions": [9, 13]}
+    }
+  ],
+  "events": [[5, 7], [9, 11]]
+}

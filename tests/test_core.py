@@ -48,6 +48,24 @@ class PublicApiTests(unittest.TestCase):
         self.assertEqual(payload["stats"]["vlm_calls"], 2)
         self.assertEqual(payload["results"][0]["verification_status"], "accepted")
 
+    def test_relation_demo_budget_and_interval_scores(self) -> None:
+        script = ARTIFACT_ROOT / "scripts" / "run_relation_demo.py"
+        for budget, checks, recalls in [(0, 0, 0), (2, 2, 0.5), (10, 3, 1.0)]:
+            with self.subTest(budget=budget):
+                output = subprocess.check_output([sys.executable, str(script), "--budget", str(budget)])
+                result = json.loads(output)
+                self.assertEqual(result["logical_checks"], checks)
+                self.assertEqual(result["metrics"]["recall@10"], recalls)
+                self.assertEqual(result["metrics"]["precision@10"], result["returned_count"] / 10)
+
+    def test_relation_matching_handles_overlap_and_touching_endpoints(self) -> None:
+        import runpy
+
+        score = runpy.run_path(str(ARTIFACT_ROOT / "scripts" / "run_relation_demo.py"))["score_intervals"]
+        events = [(1, 3), (7, 9)]
+        self.assertEqual(score([(0, 10), (0, 2)], events), {"precision@10": 0.2, "recall@10": 1.0})
+        self.assertEqual(score([(0, 2), (1, 3), (3, 7)], events), {"precision@10": 0.2, "recall@10": 0.5})
+
 
 if __name__ == "__main__":
     unittest.main()

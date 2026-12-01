@@ -17,11 +17,11 @@ RQ_SPECS: Dict[str, Dict[str, Any]] = {
     },
     "rq2": {
         "requires": ["video_root", "action_label_root", "offline_index_root"],
-        "metrics": ["candidate_recall", "precision@10", "recall@10", "vlm_calls"],
+        "metrics": ["candidate_count", "candidate_recall", "precision@10", "recall@10", "vlm_calls"],
     },
     "rq3": {
         "requires": ["video_root", "action_label_root", "offline_index_root"],
-        "metrics": ["candidate_recall", "precision@10", "recall@10", "color_candidates", "vlm_calls"],
+        "metrics": ["candidate_count", "candidate_recall", "precision@10", "recall@10", "color_candidates", "vlm_calls"],
     },
     "rq4": {
         "requires": ["video_root", "action_label_root", "offline_index_root"],
@@ -159,7 +159,9 @@ def _run_queries(
             metrics = count_metrics(len(predicted), int(ground_truth.get(query, {}).get("count", len(truth))))
         else:
             metrics = ranked_metrics(predicted, truth)
-            metrics["candidate_recall"] = metrics["recall@10"]
+            covered = truth.intersection(response.candidate_keys)
+            metrics["candidate_recall"] = round(len(covered) / max(1, len(truth)), 4)
+            metrics["candidate_count"] = response.stats["candidate_count"]
             metrics["vlm_calls"] = response.stats["vlm_calls"]
             if rq == "rq3":
                 metrics["color_candidates"] = response.stats["candidate_count"]

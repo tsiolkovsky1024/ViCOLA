@@ -1,7 +1,7 @@
 # ViCOLA VLDB 2027 Reviewer Artifact
 
-This repository contains the core ViCOLA implementation needed to inspect and
-exercise the paper's complete system path:
+This repository provides a runnable reference implementation of the ViCOLA
+query pipeline for fixed-camera video.
 
 1. decode a raw video;
 2. detect and track objects;
@@ -11,12 +11,8 @@ exercise the paper's complete system path:
    budget, and verify selected keyframes with a vision-language model;
 6. emit ranked events, counts, and execution statistics.
 
-It also contains experiment drivers for RQ1--RQ5. The release is intentionally
-reviewer-oriented: it exposes the algorithms and experiment wiring without
-shipping private datasets, weights, historical exploratory scripts, or internal
-prompt/tuning records. The released VLM prompt is a compact functional prompt,
-so hosted-model results are not expected to be bit-exact across providers or
-dates.
+The RQ1–RQ5 drivers use the public reference scheduler and a compact verifier
+prompt. The paper evaluates a source-aware scheduler on its recorded workloads.
 
 ## Quick validation
 
@@ -26,11 +22,14 @@ models or requiring private data:
 ```bash
 python -m unittest discover -s tests -v
 python scripts/run_demo.py
+python scripts/run_relation_demo.py --budget 2
 python scripts/reproduce_all.py --config configs/paths.example.json --dry-run
 ```
 
-The demo uses deterministic local adapters but follows the same public
-`ViCOLA.index_video()` and `ViCOLA.query()` path as a real run.
+The first demo uses deterministic local adapters with `ViCOLA.index_video()`
+and `ViCOLA.query()`. The relation demo checks whether a truck follows a car
+in the same lane using synthetic paired tracks. With two checks it returns
+one interval, from 4 to 8 seconds.
 
 ## Environment
 
@@ -68,7 +67,7 @@ Query that index:
 python scripts/run_pipeline.py query \
   --config configs/paths.local.json \
   --index outputs/sketches.jsonl \
-  --query "find red cars, then report how many appear"
+  --query "find trucks"
 ```
 
 Or execute indexing and querying together:
@@ -77,12 +76,17 @@ Or execute indexing and querying together:
 python scripts/run_pipeline.py run \
   --config configs/paths.local.json \
   --video /path/to/video.mp4 \
-  --query "find a person entering after a truck"
+  --query "find a truck"
 ```
 
-The default adapters use OpenCV, Ultralytics YOLO with ByteTrack, OpenCLIP, and
-a Chat-Completions-compatible multimodal endpoint. Imports are lazy so reviewers
-can inspect and dry-run the artifact without installing GPU dependencies.
+Simple class and color queries use stored tags. On an index with action tags,
+a query such as `truck turning left` previews ranked candidates by default.
+To verify an action query, add
+`--run-vlm --confirm-live-calls --budget 25 --hard-budget 25 --top-k 10`.
+This checks up to 25 candidates and returns up to ten accepted results, ranked
+by verifier confidence and then candidate score. The default adapters use
+OpenCV, Ultralytics YOLO with ByteTrack, OpenCLIP, and a Chat-Completions-compatible
+multimodal endpoint.
 
 ## Reproducing RQ1--RQ5
 
@@ -103,7 +107,8 @@ python scripts/reproduce_rq4.py \
   --output-dir outputs/rq4
 ```
 
-Live VLM evaluation is opt-in and budget-gated:
+For live RQ evaluation, the verification allowance applies to each query in
+each variant.
 
 ```bash
 python scripts/reproduce_rq4.py \

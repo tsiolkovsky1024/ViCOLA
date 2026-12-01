@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, FrozenSet, Iterable, List, Optional
+from typing import Any, Dict, FrozenSet, Iterable, List, Optional, Tuple
 
 import numpy as np
 
@@ -79,7 +79,7 @@ class ChunkSketch:
 @dataclass
 class QuerySpec:
     raw_text: str
-    embedding: np.ndarray
+    embedding: Optional[np.ndarray]
     objects: FrozenSet[str] = field(default_factory=frozenset)
     actions: FrozenSet[str] = field(default_factory=frozenset)
     colors: FrozenSet[str] = field(default_factory=frozenset)
@@ -87,7 +87,8 @@ class QuerySpec:
     verification_budget: int = 0
 
     def __post_init__(self) -> None:
-        self.embedding = _embedding(self.embedding)
+        if self.embedding is not None:
+            self.embedding = _embedding(self.embedding)
         self.objects = _tags(self.objects)
         self.actions = _tags(self.actions)
         self.colors = _tags(self.colors)
@@ -140,6 +141,8 @@ class QueryResponse:
     route: str
     results: List[QueryResult]
     stats: Dict[str, Any] = field(default_factory=dict)
+    # The experiment drivers use these keys to measure coverage before verification.
+    candidate_keys: List[Tuple[str, int]] = field(default_factory=list, repr=False)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
